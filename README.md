@@ -1,46 +1,106 @@
 # CliniSight
 
-CliniSight is a clinical trial analytics dashboard project. Its goal is to make clinical trial records easier to explore and summarize by phase, recruitment status, and time period.
+CliniSight is a local analytics dashboard for exploring a fixed sample of 5,000 clinical study records from ClinicalTrials.gov. It connects a Pandas cleaning workflow, a relational MySQL database, and an interactive Streamlit interface.
+
+## Project objective
+
+Turn a public registry snapshot into a reproducible dataset and make it easy to compare study phases, recruitment statuses, lead sponsors, conditions, and reported start years.
+
+## Features
+
+| Page | What you can do |
+| --- | --- |
+| Overview | See the study count, completed and recruiting counts, and total recorded enrollment. Compare the phase and recruitment status distributions. |
+| Clinical Trial Explorer | Search titles or conditions, combine phase, status, and sponsor filters, open NCT records, and download the matching rows as CSV. |
+| Analytics | Compare the ten most frequent conditions and lead sponsors, reported start years, and recorded enrollment by phase. Hover on the enrollment chart for averages and known-enrollment counts. |
 
 ## Technology stack
 
-- Python and Pandas for data preparation
-- MySQL and `mysql-connector-python` for storage and queries
-- Streamlit and Plotly for the dashboard and charts
-- `python-dotenv` for local configuration
-- Git and GitHub for version control
+- Python and Pandas for cleaning and loading the dataset.
+- MySQL and `mysql-connector-python` for relational storage and parameterized queries.
+- Streamlit and Plotly for the dashboard.
+- `python-dotenv` for local database settings. Git and GitHub for version control.
 
-## Dashboard
+## Dashboard screenshots
 
-- **Overview** shows study totals, completed and recruiting counts, recorded enrollment, and phase and status distributions.
-- **Clinical Trial Explorer** searches study titles and medical conditions, combines phase, status, and lead sponsor filters, and exports the matching records as CSV. NCT IDs open the registry study pages.
-- **Analytics** shows the ten most frequent conditions and lead sponsors, studies by reported start year, and recorded enrollment by phase.
+### Overview
 
-### Run locally
+[![CliniSight Overview with four metrics and two distribution charts](screenshots/overview.png)](screenshots/overview.png)
 
-With the virtual environment active and the [MySQL setup](#mysql-setup-and-ingestion) complete, run this command from the project root.
+### Clinical Trial Explorer
 
-```sh
+[![Trial Explorer showing recruiting studies that match asthma](screenshots/explorer.png)](screenshots/explorer.png)
+
+### Analytics
+
+[![Analytics page showing conditions, sponsors, start years, and enrollment by phase](screenshots/analytics.png)](screenshots/analytics.png)
+
+## Prerequisites
+
+The setup below was tested on Windows with **Python 3.14.0** and **MySQL Community Server 8.0.46**. The five direct Python dependencies are pinned in [requirements.txt](requirements.txt).
+
+- Git and Python available from PowerShell.
+- A running local MySQL server, the `mysql` command-line client, and a MySQL account with permission to create and populate the `clinisight` database. If `mysql` is unavailable on `PATH`, call it by its full installation path from the project root.
+
+## Installation and database setup
+
+### 1. Clone the repository and install the dependencies
+
+```powershell
+git clone https://github.com/ananya-uniyal/CliniSight
+Set-Location CliniSight
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+If PowerShell prevents activation, use `.\.venv\Scripts\python.exe` in place of `python` for the remaining commands, starting with `-m pip install -r requirements.txt`.
+
+### 2. Configure the local MySQL connection
+
+Install MySQL Server and the command-line client if needed. During setup, set a local MySQL password and start the server as a Windows service. [MySQL Windows installation guide](https://dev.mysql.com/doc/refman/8.0/en/windows-installation.html)
+
+Confirm `mysql --version` runs in PowerShell, then create `.env` in the project root.
+
+```powershell
+if (-not (Test-Path -LiteralPath '.env')) { Copy-Item -LiteralPath '.env.example' -Destination '.env' }
+```
+
+Open `.env` locally and set `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD` to match your MySQL installation. Keep `DB_NAME=clinisight`. Git ignores `.env`.
+
+### 3. Create the tables and load the data
+
+From the project root, run the schema command and enter your MySQL password when prompted. Use the host, port, and username from your `.env` in place of the example values as needed.
+
+```powershell
+mysql --host=localhost --port=3306 --user=root --password --default-character-set=utf8mb4 --execute="source database/schema.sql"
+python scripts/load_data.py
+```
+
+The cleaned snapshot is included in the repository and is ready to import. The loader writes all three tables in one transaction and refuses a second load into populated tables.
+
+## Run the dashboard
+
+From the project root with the virtual environment active, run the following command.
+
+```powershell
 python -m streamlit run app.py
 ```
 
-Open the local address printed by Streamlit, usually `http://localhost:8501`.
+Open the local URL printed by Streamlit, usually `http://localhost:8501`. Use the sidebar to switch between the three pages.
 
-## Development status
+## Dataset and collection method
 
-M0 established the project structure, M1 prepared the registry sample, and M2 loaded it into MySQL. M3 added the analytics queries and Python data access. M4 delivers the three-page Streamlit dashboard.
+The snapshot was collected on **December 17, 2026**. The API reported a data timestamp of `2026-12-16T10:00:05`. [ClinicalTrials.gov API v2 studies endpoint](https://clinicaltrials.gov/api/v2/studies)
 
-## Dataset
+The sample includes 500 records per first-posting year from 2015 through 2024. For each year, the API query selected all records posted from the 8th through the 21st of February, May, August, and November. The query used `filter.advanced=AREA[StudyFirstPostDate]RANGE[start,end]`. All pages were read, and the 125 records with the lowest SHA-256 hashes of their UTF-8 NCT IDs were selected per window. There were no condition, sponsor, phase, type, status, or geography filters. [ClinicalTrials.gov search syntax](https://www.clinicaltrials.gov/find-studies/constructing-complex-search-queries)
 
-ClinicalTrials.gov is the source of this one-time export. The data was collected on **December 17, 2026** using the [public API v2 studies endpoint](https://clinicaltrials.gov/api/v2/studies). The API reported a data timestamp of `2026-12-16T10:00:05`.
-
-The sample contains **5,000 records**, with 500 from each first-posting year from 2015 through 2024. In each year, `StudyFirstPostDate` was filtered to the 8th–21st of February, May, August, and November using `filter.advanced=AREA[StudyFirstPostDate]RANGE[start,end]`. All pages in each window were searched, and the 125 records with the lowest SHA-256 hashes of their UTF-8 NCT IDs were selected. The query applied no condition, sponsor, phase, study type, status, or geography filters. See the [ClinicalTrials.gov search syntax](https://www.clinicaltrials.gov/find-studies/constructing-complex-search-queries).
-
-The selected API fields were flattened to [clinical_trials_raw.csv](data/clinical_trials_raw.csv), with list fields saved as JSON arrays. [clinical_trials.csv](data/clinical_trials.csv) contains **5,000 cleaned records**. The [data summary](data/clinical_trials_summary.md) shows missingness, distributions, and five sample records.
+[The raw CSV](data/clinical_trials_raw.csv) contains 5,000 selected records and stores API lists as JSON arrays. [The cleaned CSV](data/clinical_trials.csv) also contains 5,000 records. The [data summary](data/clinical_trials_summary.md) documents missingness, distributions, and five example rows.
 
 ### Field mapping
 
-API paths below are relative to `protocolSection`. See the [ClinicalTrials.gov data dictionary](https://clinicaltrials.gov/data-api/about-api/study-data-structure).
+API paths are relative to `protocolSection`. [ClinicalTrials.gov data dictionary](https://clinicaltrials.gov/data-api/about-api/study-data-structure)
 
 | Cleaned column | Raw CSV column | API field |
 | --- | --- | --- |
@@ -55,61 +115,58 @@ API paths below are relative to `protocolSection`. See the [ClinicalTrials.gov d
 | `start_date` | `StartDate` | `statusModule.startDateStruct.date` |
 | `completion_date` | `CompletionDate` | `statusModule.completionDateStruct.date` |
 
-The raw CSV also keeps `StudyFirstPostDate` from `statusModule.studyFirstPostDateStruct.date` for checking the sample. `EnrollmentType`, `StartDateType`, and `CompletionDateType` come from the `type` property of the corresponding enrollment and date objects above.
+The raw CSV also preserves `StudyFirstPostDate` and the enrollment, start date, and completion date type flags. The cleaner normalizes whitespace and categories, validates and deduplicates NCT IDs, and separates multiple conditions with ` | `. Combined phases stay intact. The source `NA` phase becomes `Not Applicable`, and an absent phase stays blank. To regenerate the cleaned CSV from the included raw export, run `python scripts/clean_data.py`.
 
-### Cleaning and limitations
+## Database design
 
-- The cleaner normalizes whitespace and category labels, drops missing or malformed NCT IDs, and keeps the first row for each valid NCT ID.
-- Conditions are kept in source order and joined with ` | `. Combined phases use `/`, as in `Phase 1/Phase 2`. A source `NA` phase becomes `Not Applicable`, and an absent phase stays blank.
-- Enrollment is a nullable non-negative integer. Explicit zeroes stay zero. Dates use `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` at the reported precision, and missing or invalid values are blank. Missing optional fields do not cause a study to be dropped.
-- Enrollment and dates can be actual or estimated. Check the raw type flags before using those fields as confirmed values. Recruitment status reflects the registry record at collection, and sponsor names and conditions are labels supplied by the registry.
-- First-posting year and study start year measure different events. The fixed posting windows and equal yearly quotas limit generalization. Any analysis describes this collected sample, with limited applicability to the wider registry or to clinical trials worldwide.
-
-With the virtual environment active, run this command from the project root to regenerate the cleaned CSV from the saved raw file.
-
-```sh
-python scripts/clean_data.py
+```mermaid
+erDiagram
+    sponsors ||--o{ trials : sponsors
+    trials ||--o{ trial_conditions : has
 ```
 
-## MySQL setup and ingestion
+| Table | Rows in the snapshot | Keys |
+| --- | ---: | --- |
+| `sponsors` | 2,502 | Auto-incrementing `sponsor_id` and unique `sponsor_name` |
+| `trials` | 5,000 | Primary key `trial_id` and `sponsor_id` referencing `sponsors` |
+| `trial_conditions` | 8,999 | Primary key `(trial_id, condition_name)` and `trial_id` referencing `trials` |
 
-| Table | Contents | Loaded rows |
-| --- | --- | ---: |
-| `sponsors` | One row per unique lead sponsor, with an auto-incrementing `sponsor_id`. | 2,502 |
-| `trials` | One row per NCT ID, with a foreign key to its lead sponsor. | 5,000 |
-| `trial_conditions` | One row per distinct trial and condition, with a composite primary key and a foreign key to `trials`. | 8,999 |
+[The schema](database/schema.sql) uses InnoDB and `utf8mb4_0900_bin` to preserve distinct registry strings. Optional fields are stored as SQL `NULL`, and explicit zero enrollment is preserved. Dates are stored as strings to retain `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` exactly at the reported precision.
 
-The three tables use InnoDB and `utf8mb4_0900_bin`, so names that differ in case or accents stay distinct. Phase, status, and condition name have indexes for filtering. Missing optional values are SQL `NULL`. Dates use `VARCHAR(10)` to hold `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` exactly as supplied. An enrollment of `0` is stored as zero.
+## Project structure
 
-1. If `.env` is missing, copy `.env.example` to `.env` in the project root. Set `DB_USER` and `DB_PASSWORD` to your local MySQL credentials and keep `DB_NAME=clinisight`. Git ignores `.env`.
-2. Run the schema from the project root. The command prompts for your MySQL password. Adjust the host, port, and user to match your `.env`.
-
-   ```powershell
-   mysql --host=localhost --port=3306 --user=root --password --default-character-set=utf8mb4 --execute="source database/schema.sql"
-   ```
-
-3. With the virtual environment active, run the loader. It imports the dataset in one transaction, rolls back on errors, and refuses to run when any of the three tables already has records.
-
-   ```powershell
-   python scripts/load_data.py
-   ```
-
-To check the sponsor relationship in MySQL, run this query against `clinisight`.
-
-```sql
-SELECT t.trial_id, t.title, s.sponsor_name
-FROM trials AS t
-JOIN sponsors AS s ON s.sponsor_id = t.sponsor_id
-ORDER BY t.trial_id
-LIMIT 5;
+```text
+CliniSight/
+├── app.py
+├── db.py
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── .streamlit/
+│   └── config.toml
+├── data/
+│   ├── clinical_trials_raw.csv
+│   ├── clinical_trials.csv
+│   └── clinical_trials_summary.md
+├── database/
+│   ├── schema.sql
+│   └── analytics.sql
+├── scripts/
+│   ├── clean_data.py
+│   └── load_data.py
+├── screenshots/
+│   ├── overview.png
+│   ├── explorer.png
+│   └── analytics.png
+└── README.md
 ```
 
-## SQL analytics
+## SQL concepts demonstrated
 
-- **Overview** counts all studies, completed studies, and studies listed as recruiting in the snapshot. It also returns recorded enrollment and distributions by phase and status.
-- **Clinical Trial Explorer** returns one row per study, with its lead sponsor and all recorded conditions. Search matches literal text in titles or conditions without case sensitivity. Phase, status, and sponsor filters can be combined. `Missing phase` is available separately from `Not Applicable`.
-- **Analytics** ranks the top ten conditions and sponsors by study count, counts studies by reported start year, and compares total enrollment, average enrollment, and studies with known enrollment by phase.
+[analytics.sql](database/analytics.sql) contains independently runnable queries for counts, top-ten rankings, start years, enrollment, and search. It demonstrates `JOIN`, `LEFT JOIN`, `EXISTS`, `GROUP BY`, `HAVING`, `UNION ALL`, and ordered `GROUP_CONCAT`. The Explorer filters are bound as parameters. Condition aggregation gives each study one result row and retains all recorded conditions.
 
-Select `clinisight` in a MySQL client and run any labelled query in [database/analytics.sql](database/analytics.sql). The file demonstrates `JOIN`, `LEFT JOIN`, `EXISTS`, `GROUP BY`, `HAVING`, `UNION ALL`, and ordered `GROUP_CONCAT`. The wrapper functions in [db.py](db.py) use the same SQL. `execute_query()` returns a Pandas DataFrame, and `get_filter_options()` returns lists keyed by `phase`, `status`, and `sponsor`.
+## Dataset and analytical limitations
 
-Enrollment totals and averages combine reported actual and estimated figures. Missing enrollment is excluded, and explicit zeroes are included. Start-year counts exclude missing dates and include future reported starts, such as the estimated start in 2028. The trends describe the collected sample, which uses equal first-posting-year quotas.
+- Recruitment status reflects the collection snapshot. Reported enrollment mixes actual and estimated registry figures and is summed at the study level. Missing enrollment is excluded from totals and averages.
+- Reported start year and first-posting year measure different events. Start-year trends include estimated dates, including one reported start in 2028. The equal first-posting-year quotas and fixed collection windows limit conclusions to this sample.
+- Sponsor names and condition terms are registry labels. Rankings count exact cleaned labels, so variants can appear separately. Study counts can overlap across condition categories because one study can list several conditions.
