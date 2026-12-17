@@ -10,15 +10,25 @@ CliniSight is a clinical trial analytics dashboard project. Its goal is to make 
 - `python-dotenv` for local configuration
 - Git and GitHub for version control
 
-## Planned dashboard features
+## Dashboard
 
-- Filter trials by phase and recruitment status.
-- Compare trial counts by phase and status.
-- Visualize how trial activity changes over time.
+- **Overview** shows study totals, completed and recruiting counts, recorded enrollment, and phase and status distributions.
+- **Clinical Trial Explorer** searches study titles and medical conditions, combines phase, status, and lead sponsor filters, and exports the matching records as CSV. NCT IDs open the registry study pages.
+- **Analytics** shows the ten most frequent conditions and lead sponsors, studies by reported start year, and recorded enrollment by phase.
+
+### Run locally
+
+With the virtual environment active and the [MySQL setup](#mysql-setup-and-ingestion) complete, run this command from the project root.
+
+```sh
+python -m streamlit run app.py
+```
+
+Open the local address printed by Streamlit, usually `http://localhost:8501`.
 
 ## Development status
 
-M0 established the project structure, M1 prepared the registry sample, and M2 loaded it into MySQL. M3 adds the analytics queries and Python data access for the planned dashboard pages.
+M0 established the project structure, M1 prepared the registry sample, and M2 loaded it into MySQL. M3 added the analytics queries and Python data access. M4 delivers the three-page Streamlit dashboard.
 
 ## Dataset
 
