@@ -1,0 +1,1 @@
+-- The CliniSight database schema will be defined in a later milestone.
