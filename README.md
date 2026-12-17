@@ -18,7 +18,7 @@ CliniSight is a clinical trial analytics dashboard project. Its goal is to make 
 
 ## Development status
 
-M0 established the project structure. M1 added a saved registry sample and cleaning script. M2 adds the MySQL schema and loads the cleaned records. Analytical queries and the dashboard are planned for later milestones.
+M0 established the project structure, M1 prepared the registry sample, and M2 loaded it into MySQL. M3 adds the analytics queries and Python data access for the planned dashboard pages.
 
 ## Dataset
 
@@ -93,3 +93,13 @@ JOIN sponsors AS s ON s.sponsor_id = t.sponsor_id
 ORDER BY t.trial_id
 LIMIT 5;
 ```
+
+## SQL analytics
+
+- **Overview** counts all studies, completed studies, and studies listed as recruiting in the snapshot. It also returns recorded enrollment and distributions by phase and status.
+- **Clinical Trial Explorer** returns one row per study, with its lead sponsor and all recorded conditions. Search matches literal text in titles or conditions without case sensitivity. Phase, status, and sponsor filters can be combined. `Missing phase` is available separately from `Not Applicable`.
+- **Analytics** ranks the top ten conditions and sponsors by study count, counts studies by reported start year, and compares total enrollment, average enrollment, and studies with known enrollment by phase.
+
+Select `clinisight` in a MySQL client and run any labelled query in [database/analytics.sql](database/analytics.sql). The file demonstrates `JOIN`, `LEFT JOIN`, `EXISTS`, `GROUP BY`, `HAVING`, `UNION ALL`, and ordered `GROUP_CONCAT`. The wrapper functions in [db.py](db.py) use the same SQL. `execute_query()` returns a Pandas DataFrame, and `get_filter_options()` returns lists keyed by `phase`, `status`, and `sponsor`.
+
+Enrollment totals and averages combine reported actual and estimated figures. Missing enrollment is excluded, and explicit zeroes are included. Start-year counts exclude missing dates and include future reported starts, such as the estimated start in 2028. The trends describe the collected sample, which uses equal first-posting-year quotas.
