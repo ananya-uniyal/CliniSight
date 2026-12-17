@@ -18,7 +18,7 @@ CliniSight is a clinical trial analytics dashboard project. Its goal is to make 
 
 ## Development status
 
-M0 established the project structure. M1 adds a saved registry sample and a cleaning script. MySQL ingestion, analytical queries, and the dashboard are planned for later milestones.
+M0 established the project structure. M1 added a saved registry sample and cleaning script. M2 adds the MySQL schema and loads the cleaned records. Analytical queries and the dashboard are planned for later milestones.
 
 ## Dataset
 
@@ -59,4 +59,37 @@ With the virtual environment active, run this command from the project root to r
 
 ```sh
 python scripts/clean_data.py
+```
+
+## MySQL setup and ingestion
+
+| Table | Contents | Loaded rows |
+| --- | --- | ---: |
+| `sponsors` | One row per unique lead sponsor, with an auto-incrementing `sponsor_id`. | 2,502 |
+| `trials` | One row per NCT ID, with a foreign key to its lead sponsor. | 5,000 |
+| `trial_conditions` | One row per distinct trial and condition, with a composite primary key and a foreign key to `trials`. | 8,999 |
+
+The three tables use InnoDB and `utf8mb4_0900_bin`, so names that differ in case or accents stay distinct. Phase, status, and condition name have indexes for filtering. Missing optional values are SQL `NULL`. Dates use `VARCHAR(10)` to hold `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` exactly as supplied. An enrollment of `0` is stored as zero.
+
+1. If `.env` is missing, copy `.env.example` to `.env` in the project root. Set `DB_USER` and `DB_PASSWORD` to your local MySQL credentials and keep `DB_NAME=clinisight`. Git ignores `.env`.
+2. Run the schema from the project root. The command prompts for your MySQL password. Adjust the host, port, and user to match your `.env`.
+
+   ```powershell
+   mysql --host=localhost --port=3306 --user=root --password --default-character-set=utf8mb4 --execute="source database/schema.sql"
+   ```
+
+3. With the virtual environment active, run the loader. It imports the dataset in one transaction, rolls back on errors, and refuses to run when any of the three tables already has records.
+
+   ```powershell
+   python scripts/load_data.py
+   ```
+
+To check the sponsor relationship in MySQL, run this query against `clinisight`.
+
+```sql
+SELECT t.trial_id, t.title, s.sponsor_name
+FROM trials AS t
+JOIN sponsors AS s ON s.sponsor_id = t.sponsor_id
+ORDER BY t.trial_id
+LIMIT 5;
 ```
